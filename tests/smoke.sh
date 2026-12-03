@@ -141,7 +141,7 @@ fi
 
 output=$(sh "$INSTALLER" --user smoke --bootsplash --dry-run)
 printf '%s\n' "$output" | grep -F 'Bootsplash opt-in: yes' >/dev/null
-printf '%s\n' "$output" | grep -F ' + pkg install -y sdl2 sdl2_image' >/dev/null
+printf '%s\n' "$output" | grep -F ' + pkg install -y sdl2 sdl2_image sdl2_ttf dejavu' >/dev/null
 printf '%s\n' "$output" | grep -F ' + sh <bootsplash>/tools/install-dropins.sh' >/dev/null
 printf '%s\n' "$output" | grep -F ' + leave bootsplash_enable=NO' >/dev/null
 

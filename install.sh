@@ -132,7 +132,7 @@ install_bootsplash_optin()
 	[ "$BOOTSPLASH" -eq 1 ] || return 0
 
 	if [ "$DRY_RUN" -eq 1 ]; then
-		printf ' + pkg install -y sdl2 sdl2_image\n'
+		printf ' + pkg install -y sdl2 sdl2_image sdl2_ttf dejavu\n'
 		if [ -n "${BOOTSPLASH_SRC:-}" ]; then
 			printf ' + use BOOTSPLASH_SRC=%s\n' "$BOOTSPLASH_SRC"
 		else
@@ -143,7 +143,7 @@ install_bootsplash_optin()
 		return 0
 	fi
 
-	run pkg install -y sdl2 sdl2_image
+	run pkg install -y sdl2 sdl2_image sdl2_ttf dejavu
 	ensure_bootsplash_src
 	printf 'Bootsplash source: %s\n' "$BOOTSPLASH_RESOLVED"
 	run sh "$BOOTSPLASH_RESOLVED/tools/install-dropins.sh"

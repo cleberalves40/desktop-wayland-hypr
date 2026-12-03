@@ -5,7 +5,7 @@
 Bootstrap de uma sessão Wayland para FreeBSD com Hyprland como compositor e
 Quickshell como shell QML. O projeto instala uma base configurável; não altera
 o gerenciador de login existente nem substitui uma configuração de usuário.
-Versão atual: `0.3.0` (SemVer; fonte da versão em `VERSION`).
+Versão atual: `0.4.0` (SemVer; fonte da versão em `VERSION`).
 
 ## Instalação
 
@@ -78,6 +78,28 @@ O `install.sh` não habilita automaticamente Ly nem cria uma entrada de login;
 primeiro valide o driver gráfico e a sessão manualmente. Os nomes de pacotes
 seguem a árvore FreeBSD ports, mas disponibilidade pode variar por versão,
 arquitetura e repositório configurado.
+
+## Bootsplash (opt-in)
+
+`--bootsplash` instala o agente userspace
+[freebsd-bootsplash](https://github.com/cleberalves40/freebsd-bootsplash)
+(deps SDL2 + `install-dropins.sh`) e **mantém `bootsplash_enable=NO`**. Não faz
+parte da base obrigatória.
+
+```sh
+sudo sh ./install.sh --user cleber --bootsplash --dry-run
+sudo sh ./install.sh --user cleber --bootsplash
+```
+
+Ordem de resolução da fonte: `BOOTSPLASH_SRC`, checkout irmão
+`../freebsd-bootsplash`, ou clone shallow em `.deps/`. Depois do Test Plan do
+projeto bootsplash, habilite por exemplo:
+
+```sh
+sysrc -f /usr/local/etc/rc.conf.d/bootsplash \
+  bootsplash_enable=YES bootsplash_backend=drm \
+  bootsplash_rc_progress=YES bootsplash_fake_progress=NO
+```
 
 ## Hardware
 

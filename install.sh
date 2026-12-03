@@ -7,6 +7,7 @@ DRY_RUN=0
 TARGET_USER=${SUDO_USER:-}
 BROWSER=none
 WIDEVINE=0
+BOOTSPLASH=0
 GPU=intel
 WIFI=ax210
 WIFI_DRIVER=auto
@@ -44,6 +45,7 @@ Options:
 	--theme THEME        default, nord, catppuccin-mocha, catppuccin-latte,
 	                     dracula, gruvbox-dark, or tokyo-night
   --widevine           Install Chromium and the FreeBSD foreign-cdm package
+  --bootsplash         Opt-in freebsd-bootsplash (install drop-ins; enable stays NO)
   --dry-run            Print planned changes without applying them
 	--version            Show the semantic version
   -h, --help           Show this help
@@ -94,6 +96,65 @@ ensure_group_membership()
 		return
 	fi
 	run pw groupmod "$group_name" -m "$TARGET_USER"
+}
+
+ensure_bootsplash_src()
+{
+	# Sets BOOTSPLASH_RESOLVED. Prefer explicit SRC, sibling checkout, then .deps clone.
+	BOOTSPLASH_RESOLVED=
+	if [ -n "${BOOTSPLASH_SRC:-}" ]; then
+		[ -x "${BOOTSPLASH_SRC}/tools/install-dropins.sh" ] ||
+			fail "BOOTSPLASH_SRC is set but install-dropins.sh was not found: $BOOTSPLASH_SRC"
+		BOOTSPLASH_RESOLVED=$BOOTSPLASH_SRC
+		return 0
+	fi
+	sibling=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)/freebsd-bootsplash
+	if [ -x "$sibling/tools/install-dropins.sh" ]; then
+		BOOTSPLASH_RESOLVED=$sibling
+		return 0
+	fi
+	deps_dir="$SCRIPT_DIR/.deps/freebsd-bootsplash"
+	if [ -x "$deps_dir/tools/install-dropins.sh" ]; then
+		BOOTSPLASH_RESOLVED=$deps_dir
+		return 0
+	fi
+	git_url=${BOOTSPLASH_GIT_URL:-https://github.com/cleberalves40/freebsd-bootsplash.git}
+	command -v git >/dev/null 2>&1 || fail 'git is required to fetch freebsd-bootsplash'
+	run mkdir -p "$SCRIPT_DIR/.deps"
+	run git clone --depth 1 "$git_url" "$deps_dir"
+	[ -x "$deps_dir/tools/install-dropins.sh" ] ||
+		fail "freebsd-bootsplash clone is missing install-dropins.sh: $deps_dir"
+	BOOTSPLASH_RESOLVED=$deps_dir
+}
+
+install_bootsplash_optin()
+{
+	[ "$BOOTSPLASH" -eq 1 ] || return 0
+
+	if [ "$DRY_RUN" -eq 1 ]; then
+		printf ' + pkg install -y sdl2 sdl2_image\n'
+		if [ -n "${BOOTSPLASH_SRC:-}" ]; then
+			printf ' + use BOOTSPLASH_SRC=%s\n' "$BOOTSPLASH_SRC"
+		else
+			printf ' + resolve freebsd-bootsplash (sibling or git clone)\n'
+		fi
+		printf ' + sh <bootsplash>/tools/install-dropins.sh\n'
+		printf ' + leave bootsplash_enable=NO (enable after Test Plan)\n'
+		return 0
+	fi
+
+	run pkg install -y sdl2 sdl2_image
+	ensure_bootsplash_src
+	printf 'Bootsplash source: %s\n' "$BOOTSPLASH_RESOLVED"
+	run sh "$BOOTSPLASH_RESOLVED/tools/install-dropins.sh"
+	cat <<'EOF'
+freebsd-bootsplash drop-ins installed with bootsplash_enable=NO.
+After Test Plan preflight, enable for example:
+  sysrc -f /usr/local/etc/rc.conf.d/bootsplash \
+    bootsplash_enable=YES bootsplash_backend=drm \
+    bootsplash_rc_progress=YES bootsplash_fake_progress=NO
+See https://github.com/cleberalves40/freebsd-bootsplash/blob/main/docs/TEST-PLAN.md
+EOF
 }
 
 configure_wifi_driver()
@@ -362,6 +423,10 @@ while [ "$#" -gt 0 ]; do
 		WIDEVINE=1
 		shift
 		;;
+	--bootsplash)
+		BOOTSPLASH=1
+		shift
+		;;
 	--dry-run)
 		DRY_RUN=1
 		shift
@@ -485,6 +550,11 @@ printf 'Login locale: %s\n' "${LOCALE:-not specified}"
 printf 'Console keymap: %s\n' "${CONSOLE_KEYMAP:-not specified}"
 printf 'Hyprland XKB layout: %s\n' "${KB_LAYOUT:-not specified}"
 printf 'Desktop theme: %s\n' "$THEME"
+if [ "$BOOTSPLASH" -eq 1 ]; then
+	printf 'Bootsplash opt-in: yes\n'
+else
+	printf 'Bootsplash opt-in: no\n'
+fi
 printf 'Install packages:\n'
 set -f
 set -- $PACKAGES
@@ -539,6 +609,7 @@ install_if_missing "$SCRIPT_DIR/bin/start-session.sh" \
 	"$BIN_DIR/desktop-wayland-hypr" 0755
 configure_hyprland_keyboard
 configure_desktop_theme
+install_bootsplash_optin
 
 if [ "$DRY_RUN" -eq 0 ]; then
 	if [ "$WIDEVINE" -eq 1 ]; then

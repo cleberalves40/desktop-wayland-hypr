@@ -19,6 +19,11 @@ printf '%s\n' "$output" | grep -F '  wifi-firmware-iwlwifi-kmod' >/dev/null
 printf '%s\n' "$output" | grep -F '  quickshell' >/dev/null
 printf '%s\n' "$output" | grep -F '  libreoffice' >/dev/null
 printf '%s\n' "$output" | grep -F ' + pkg install -y' >/dev/null
+printf '%s\n' "$output" | grep -F 'Bootsplash opt-in: no' >/dev/null
+if printf '%s\n' "$output" | grep -Fq 'install-dropins.sh'; then
+	printf '%s\n' 'Default dry-run must not install freebsd-bootsplash.' >&2
+	exit 1
+fi
 if printf '%s\n' "$output" | grep -Fq 'devmatch_blocklist'; then
 	printf '%s\n' 'Implicit auto selection should not modify devmatch_blocklist.' >&2
 	exit 1
@@ -133,5 +138,11 @@ if sh "$INSTALLER" --user smoke --kb-options 'caps:escape;id' --dry-run >/dev/nu
 	printf '%s\n' 'Expected invalid Hyprland keyboard options to fail.' >&2
 	exit 1
 fi
+
+output=$(sh "$INSTALLER" --user smoke --bootsplash --dry-run)
+printf '%s\n' "$output" | grep -F 'Bootsplash opt-in: yes' >/dev/null
+printf '%s\n' "$output" | grep -F ' + pkg install -y sdl2 sdl2_image' >/dev/null
+printf '%s\n' "$output" | grep -F ' + sh <bootsplash>/tools/install-dropins.sh' >/dev/null
+printf '%s\n' "$output" | grep -F ' + leave bootsplash_enable=NO' >/dev/null
 
 printf '%s\n' 'Installer smoke tests passed.'
